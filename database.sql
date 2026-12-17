@@ -1,48 +1,140 @@
---
--- PostgreSQL database dump
---
+-- =====================================================================
+-- DATABASE: Developer Team Performance Tracker (Responsi)
+-- =====================================================================
+-- Cara pakai:
+--   1. pgAdmin > klik kanan Databases > Create > Database...
+--      Nama: latihan-2025 > Save
+--   2. Klik kanan database latihan-2025 > Query Tool
+--   3. Buka file ini (ikon folder / Ctrl+O) > Execute (F5)
+--      Jalankan SEKALI saja di database yang masih kosong.
+--   4. Cek hasil dengan query di STEP 5 (paling bawah).
+-- =====================================================================
 
 
--- Dumped from database version 19.0
--- Dumped by pg_dump version 19.0
+-- ---------------------------------------------------------------------
+-- STEP 1: Sequence (penghitung otomatis untuk ID)
+-- ---------------------------------------------------------------------
+-- nextval('proyek_seq') menghasilkan 1, 2, 3, ...
+-- lalu diubah jadi PRJ001, PRJ002, ... di default kolom id.
 
-SET statement_timeout = 0;
-SET lock_timeout = 0;
-SET idle_in_transaction_session_timeout = 0;
-SET client_encoding = 'UTF8';
-SET standard_conforming_strings = on;
-SELECT pg_catalog.set_config('search_path', '', false);
-SET check_function_bodies = false;
-SET xmloption = content;
-SET client_min_messages = warning;
-SET row_security = off;
+create sequence proyek_seq start 1;
+create sequence dev_seq start 1;
 
---
--- Name: dev_delete(character varying); Type: FUNCTION; Schema: public; Owner: -
---
 
-CREATE FUNCTION public.dev_delete(_id_dev character varying) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
+-- ---------------------------------------------------------------------
+-- STEP 2: Tabel proyek dan developer
+-- ---------------------------------------------------------------------
+-- proyek    = data proyek beserta budget-nya
+-- developer = data developer, terhubung ke proyek lewat id_proyek (FK)
+
+create table proyek
+(
+    id_proyek   varchar(10) default 'PRJ' || lpad(nextval('proyek_seq')::text, 3, '0') primary key,
+    nama_proyek varchar(50) not null,
+    client      varchar(50) not null,
+    budget      numeric(15, 2) not null check (budget >= 0)
+);
+
+create table developer
+(
+    id_dev         varchar(10) default 'DEV' || lpad(nextval('dev_seq')::text, 3, '0') primary key,
+    nama_dev       varchar(50) not null,
+    id_proyek      varchar(10) not null references proyek (id_proyek),   -- FK ke proyek
+    status_kontrak varchar(20) not null check (status_kontrak in ('full time', 'freelance')),
+    fitur_selesai  int not null check (fitur_selesai >= 0),
+    jumlah_bug     int not null check (jumlah_bug >= 0)
+);
+
+
+-- ---------------------------------------------------------------------
+-- STEP 3: Data awal (seed)
+-- ---------------------------------------------------------------------
+-- id tidak perlu diisi, otomatis dari sequence.
+-- proyek harus diisi duluan karena developer butuh id_proyek yang sudah ada.
+
+insert into proyek (nama_proyek, client, budget) values
+    ('Web Company Profile', 'CV Sejahtera',        8000000),
+    ('Sistem Parkir QR',    'Dinas Perhubungan',   15000000),
+    ('IoT Agriculture App', 'Tani Maju Indonesia', 25000000),
+    ('E-Commerce Startup',  'PT Maju Mundur',      100000000),
+    ('AI Fraud Detection',  'Unicorn Fintech',     150000000);
+
+insert into developer (nama_dev, id_proyek, status_kontrak, fitur_selesai, jumlah_bug) values
+    ('Andi',  'PRJ001', 'full time', 5,  2),
+    ('Budi',  'PRJ001', 'full time', 4,  1),
+    ('Citra', 'PRJ002', 'full time', 6,  3),
+    ('Dewi',  'PRJ002', 'freelance', 3,  0),
+    ('Eka',   'PRJ003', 'full time', 8,  4),
+    ('Fajar', 'PRJ003', 'full time', 7,  2),
+    ('Gina',  'PRJ004', 'full time', 10, 5),
+    ('Hadi',  'PRJ004', 'freelance', 4,  1),
+    ('Intan', 'PRJ005', 'full time', 12, 6),
+    ('Joko',  'PRJ005', 'full time', 11, 3);
+
+
+-- ---------------------------------------------------------------------
+-- STEP 4a: Function SELECT (dipanggil aplikasi untuk menampilkan data)
+-- ---------------------------------------------------------------------
+-- proyek_select : isi ComboBox proyek
+-- dev_select    : isi grid (join developer + proyek)
+-- Nama kolom hasil (_id_dev, _nama_dev, ...) dipakai di kode C#.
+
+create or replace function proyek_select()
+returns table (
+    _id_proyek   varchar,
+    _nama_proyek varchar,
+    _budget      numeric
+)
+language plpgsql
+as $$
 begin
-    delete from developer where id_dev = _id_dev;
+    return query
+    select id_proyek, nama_proyek, budget
+    from proyek
+    order by id_proyek;
+end;
+$$;
 
-    if found then
-        return 1;
-    else
-        return 0;
-    end if;
+create or replace function dev_select()
+returns table (
+    _id_dev         varchar,
+    _nama_dev       varchar,
+    _id_proyek      varchar,
+    _nama_proyek    varchar,
+    _budget         numeric,
+    _status_kontrak varchar,
+    _fitur_selesai  int,
+    _jumlah_bug     int
+)
+language plpgsql
+as $$
+begin
+    return query
+    select d.id_dev, d.nama_dev, d.id_proyek, p.nama_proyek, p.budget,
+           d.status_kontrak, d.fitur_selesai, d.jumlah_bug
+    from developer d
+    inner join proyek p on d.id_proyek = p.id_proyek
+    order by d.id_dev;
 end;
 $$;
 
 
---
--- Name: dev_insert(character varying, character varying, character varying, integer, integer); Type: FUNCTION; Schema: public; Owner: -
---
+-- ---------------------------------------------------------------------
+-- STEP 4b: Function INSERT, UPDATE, DELETE
+-- ---------------------------------------------------------------------
+-- Semua mengembalikan 1 kalau berhasil, 0 kalau tidak ada baris yang kena.
+-- (found = true kalau perintah sebelumnya mengubah minimal 1 baris)
 
-CREATE FUNCTION public.dev_insert(_nama_dev character varying, _id_proyek character varying, _status_kontrak character varying, _fitur_selesai integer, _jumlah_bug integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
+create or replace function dev_insert(
+    _nama_dev       varchar,
+    _id_proyek      varchar,
+    _status_kontrak varchar,
+    _fitur_selesai  int,
+    _jumlah_bug     int
+)
+returns int
+language plpgsql
+as $$
 begin
     insert into developer (nama_dev, id_proyek, status_kontrak, fitur_selesai, jumlah_bug)
     values (_nama_dev, _id_proyek, _status_kontrak, _fitur_selesai, _jumlah_bug);
@@ -55,32 +147,17 @@ begin
 end;
 $$;
 
-
---
--- Name: dev_select(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.dev_select() RETURNS TABLE(_id_dev character varying, _nama_dev character varying, _id_proyek character varying, _nama_proyek character varying, _budget numeric, _status_kontrak character varying, _fitur_selesai integer, _jumlah_bug integer)
-    LANGUAGE plpgsql
-    AS $$
-begin
-    return query
-    select d.id_dev, d.nama_dev, d.id_proyek, p.nama_proyek, p.budget,
-           d.status_kontrak, d.fitur_selesai, d.jumlah_bug
-    from developer d
-    inner join proyek p on d.id_proyek = p.id_proyek
-    order by d.id_dev;
-end;
-$$;
-
-
---
--- Name: dev_update(character varying, character varying, character varying, character varying, integer, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.dev_update(_id_dev character varying, _nama_dev character varying, _id_proyek character varying, _status_kontrak character varying, _fitur_selesai integer, _jumlah_bug integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
+create or replace function dev_update(
+    _id_dev         varchar,
+    _nama_dev       varchar,
+    _id_proyek      varchar,
+    _status_kontrak varchar,
+    _fitur_selesai  int,
+    _jumlah_bug     int
+)
+returns int
+language plpgsql
+as $$
 begin
     update developer set
         nama_dev       = _nama_dev,
@@ -98,147 +175,29 @@ begin
 end;
 $$;
 
-
---
--- Name: proyek_select(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.proyek_select() RETURNS TABLE(_id_proyek character varying, _nama_proyek character varying, _budget numeric)
-    LANGUAGE plpgsql
-    AS $$
+create or replace function dev_delete(
+    _id_dev varchar
+)
+returns int
+language plpgsql
+as $$
 begin
-    return query
-    select id_proyek, nama_proyek, budget
-    from proyek
-    order by id_proyek;
+    delete from developer where id_dev = _id_dev;
+
+    if found then
+        return 1;
+    else
+        return 0;
+    end if;
 end;
 $$;
 
 
---
--- Name: dev_seq; Type: SEQUENCE; Schema: public; Owner: -
---
+-- ---------------------------------------------------------------------
+-- STEP 5: Cek hasil
+-- ---------------------------------------------------------------------
+-- Harus keluar 5 proyek dan 10 developer.
+-- (Untuk tes insert/update/delete, pakai aplikasinya saja.)
 
-CREATE SEQUENCE public.dev_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
---
--- Name: developer; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.developer (
-    id_dev character varying(10) DEFAULT ('DEV'::text || lpad((nextval('public.dev_seq'::regclass))::text, 3, '0'::text)) NOT NULL,
-    nama_dev character varying(50) NOT NULL,
-    id_proyek character varying(10) NOT NULL,
-    status_kontrak character varying(20) NOT NULL,
-    fitur_selesai integer NOT NULL,
-    jumlah_bug integer NOT NULL,
-    CONSTRAINT developer_fitur_selesai_check CHECK ((fitur_selesai >= 0)),
-    CONSTRAINT developer_jumlah_bug_check CHECK ((jumlah_bug >= 0)),
-    CONSTRAINT developer_status_kontrak_check CHECK (((status_kontrak)::text = ANY ((ARRAY['full time'::character varying, 'freelance'::character varying])::text[])))
-);
-
-
---
--- Name: proyek_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.proyek_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: proyek; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.proyek (
-    id_proyek character varying(10) DEFAULT ('PRJ'::text || lpad((nextval('public.proyek_seq'::regclass))::text, 3, '0'::text)) NOT NULL,
-    nama_proyek character varying(50) NOT NULL,
-    client character varying(50) NOT NULL,
-    budget numeric(15,2) NOT NULL,
-    CONSTRAINT proyek_budget_check CHECK ((budget >= (0)::numeric))
-);
-
-
---
--- Data for Name: developer; Type: TABLE DATA; Schema: public; Owner: -
---
-
-INSERT INTO public.developer VALUES ('DEV001', 'Andi', 'PRJ001', 'full time', 5, 2);
-INSERT INTO public.developer VALUES ('DEV002', 'Budi', 'PRJ001', 'full time', 4, 1);
-INSERT INTO public.developer VALUES ('DEV003', 'Citra', 'PRJ002', 'full time', 6, 3);
-INSERT INTO public.developer VALUES ('DEV004', 'Dewi', 'PRJ002', 'freelance', 3, 0);
-INSERT INTO public.developer VALUES ('DEV005', 'Eka', 'PRJ003', 'full time', 8, 4);
-INSERT INTO public.developer VALUES ('DEV006', 'Fajar', 'PRJ003', 'full time', 7, 2);
-INSERT INTO public.developer VALUES ('DEV008', 'Hadi', 'PRJ004', 'freelance', 4, 1);
-INSERT INTO public.developer VALUES ('DEV009', 'Intan', 'PRJ005', 'full time', 12, 6);
-INSERT INTO public.developer VALUES ('DEV010', 'Joko', 'PRJ005', 'full time', 11, 3);
-
-
---
--- Data for Name: proyek; Type: TABLE DATA; Schema: public; Owner: -
---
-
-INSERT INTO public.proyek VALUES ('PRJ001', 'Web Company Profile', 'CV Sejahtera', 8000000.00);
-INSERT INTO public.proyek VALUES ('PRJ002', 'Sistem Parkir QR', 'Dinas Perhubungan', 15000000.00);
-INSERT INTO public.proyek VALUES ('PRJ003', 'IoT Agriculture App', 'Tani Maju Indonesia', 25000000.00);
-INSERT INTO public.proyek VALUES ('PRJ004', 'E-Commerce Startup', 'PT Maju Mundur', 100000000.00);
-INSERT INTO public.proyek VALUES ('PRJ005', 'AI Fraud Detection', 'Unicorn Fintech', 150000000.00);
-
-
---
--- Name: dev_seq; Type: SEQUENCE SET; Schema: public; Owner: -
---
-
-SELECT pg_catalog.setval('public.dev_seq', 12, true);
-
-
---
--- Name: proyek_seq; Type: SEQUENCE SET; Schema: public; Owner: -
---
-
-SELECT pg_catalog.setval('public.proyek_seq', 5, true);
-
-
---
--- Name: developer developer_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.developer
-    ADD CONSTRAINT developer_pkey PRIMARY KEY (id_dev);
-
-
---
--- Name: proyek proyek_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.proyek
-    ADD CONSTRAINT proyek_pkey PRIMARY KEY (id_proyek);
-
-
---
--- Name: developer developer_id_proyek_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.developer
-    ADD CONSTRAINT developer_id_proyek_fkey FOREIGN KEY (id_proyek) REFERENCES public.proyek(id_proyek);
-
-
---
--- PostgreSQL database dump complete
---
-
-
+select * from proyek_select();
+select * from dev_select();
