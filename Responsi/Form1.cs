@@ -22,7 +22,6 @@ namespace Responsi
             ClientSize = new Size(880, 575);
             StartPosition = FormStartPosition.CenterScreen;
 
-            // Judul
             Controls.Add(new Label
             {
                 Text = "Developer Team Performance Tracker",
@@ -31,7 +30,6 @@ namespace Responsi
                 AutoSize = true
             });
 
-            // Kolom kiri: data developer
             TambahLabel("Nama Developer", 20, 65);
             tbNama = new TextBox { Location = new Point(150, 62), Width = 220 };
 
@@ -41,19 +39,16 @@ namespace Responsi
             TambahLabel("Status Kontrak", 20, 135);
             cbStatus = new ComboBox { Location = new Point(150, 132), Width = 220, DropDownStyle = ComboBoxStyle.DropDownList };
 
-            // Kolom kanan: data kinerja
             TambahLabel("Fitur Selesai", 400, 65);
             tbFitur = new TextBox { Location = new Point(510, 62), Width = 100 };
 
             TambahLabel("Jumlah Bug", 400, 100);
             tbBug = new TextBox { Location = new Point(510, 97), Width = 100 };
 
-            // Tombol
             btnInsert = new Button { Text = "INSERT", Location = new Point(20, 178), Size = new Size(100, 34) };
             btnUpdate = new Button { Text = "UPDATE", Location = new Point(130, 178), Size = new Size(100, 34) };
             btnDelete = new Button { Text = "DELETE", Location = new Point(240, 178), Size = new Size(100, 34) };
 
-            // Grid
             dgvData = new DataGridView
             {
                 Location = new Point(20, 225),
@@ -67,7 +62,6 @@ namespace Responsi
                 MultiSelect = false
             };
 
-            // Sambungkan event (pengganti double-click di Designer)
             Load += Form1_Load;
             btnInsert.Click += btnInsert_Click;
             btnUpdate.Click += btnUpdate_Click;
@@ -192,7 +186,6 @@ namespace Responsi
             }
         }
 
-        // Error handling input
         private bool InputValid(out int fitur, out int bug)
         {
             fitur = 0;
@@ -219,7 +212,7 @@ namespace Responsi
             tbBug.Text = "";
             cbStatus.SelectedIndex = -1;
             cbProyek.SelectedIndex = -1;
-            cbProyek.SelectedIndex = -1;   // 2x: ComboBox ber-DataSource kadang belum kosong kalau sekali
+            cbProyek.SelectedIndex = -1;
         }
     }
 }

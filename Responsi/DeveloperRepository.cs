@@ -37,7 +37,6 @@ namespace Responsi
 
             foreach (DataRow row in dt.Rows)
             {
-                // POLIMORFISME: rumus yang dipakai tergantung status
                 Developer dev = Developer.Buat(row["_status_kontrak"].ToString());
                 dev.Nama = row["_nama_dev"].ToString();
                 dev.Fitur = Convert.ToInt32(row["_fitur_selesai"]);

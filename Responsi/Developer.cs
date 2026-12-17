@@ -4,10 +4,8 @@ using System.Text;
 
 namespace Responsi
 {
-    // ABSTRAKSI: class induk, tidak bisa di-new langsung
     public abstract class Developer
     {
-        // ENKAPSULASI: field private + property
         private string nama;
         private int fitur;
         private int bug;
@@ -16,11 +14,9 @@ namespace Responsi
         public int Fitur { get { return fitur; } set { fitur = value; } }
         public int Bug { get { return bug; } set { bug = value; } }
 
-        // Wajib di-override oleh class turunan
         public abstract int HitungSkor();
         public abstract decimal HitungGaji();
 
-        // Pilih class sesuai status kontrak
         public static Developer Buat(string status)
         {
             if (status == "full time")
@@ -30,7 +26,6 @@ namespace Responsi
         }
     }
 
-    // INHERITANCE + POLIMORFISME
     public class FullTimeDeveloper : Developer
     {
         public override int HitungSkor()
@@ -44,12 +39,11 @@ namespace Responsi
         }
     }
 
-    // INHERITANCE + POLIMORFISME
     public class FreelanceDeveloper : Developer
     {
         public override int HitungSkor()
         {
-            if (Fitur == 0) return 0;   // error handling: cegah bagi nol
+            if (Fitur == 0) return 0;
 
             double skor = 100.0 * (1 - (2.0 * Bug) / (3.0 * Fitur));
             if (skor < 0) return 0;
