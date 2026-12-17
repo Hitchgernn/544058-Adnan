@@ -8,7 +8,7 @@ namespace Responsi
 {
     internal class DeveloperRepository
     {
-        private const string conn = "Host=localhost;Port=5432;Username=postgres;Password=adnan;Database=latihan-2025";
+        private const string conn = "Host=localhost;Port=5432;Username=postgres;Password=usti;Database=responsi-fix";
 
         public DataTable LoadProyek()
         {

@@ -3,8 +3,8 @@
 -- =====================================================================
 -- Cara pakai:
 --   1. pgAdmin > klik kanan Databases > Create > Database...
---      Nama: latihan-2025 > Save
---   2. Klik kanan database latihan-2025 > Query Tool
+--      Nama: responsi-fix > Save
+--   2. Klik kanan database responsi-fix > Query Tool
 --   3. Buka file ini (ikon folder / Ctrl+O) > Execute (F5)
 --      Jalankan SEKALI saja di database yang masih kosong.
 --   4. Cek hasil dengan query di STEP 5 (paling bawah).
